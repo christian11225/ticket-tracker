@@ -3,7 +3,7 @@
 {% block card_class %}wide{% endblock %}
 {% block content %}
 <h1>Tickets</h1>
-<p class="sub">All your tickets and follow-ups in one overview. Rows older than {{ 3 }} days without an update are marked <span class="pill stale">stale</span>.</p>
+<p class="sub">All your tickets and follow-ups in one overview. Tickets without an update for {{ stale_days }}+ working days are marked <span class="pill stale">stale</span>.</p>
 
 {% if notifications %}
 <div class="alerts">
@@ -33,7 +33,7 @@
   </thead>
   <tbody>
   {% for t in tickets %}
-    <tr class="{% if t.status not in ('done','cancelled') and t.updated_at < stale_cutoff %}row-stale{% endif %}">
+    <tr class="{% if t.ref in stale_refs %}row-stale{% endif %}">
       <td><a class="ref" href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.ref }}</a><span class="ghost-ref" title="Click to copy (invisible when pasted in an email)" onclick="navigator.clipboard.writeText('{{ t.ref }}')">{{ t.ref }}</span></td>
       <td><a href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.title }}</a></td>
       <td>{{ t.source }}</td>
@@ -43,7 +43,7 @@
         {% elif t.status == 'waiting_on_user' %}<span class="pill waiting">waiting on user</span>
         {% elif t.status == 'done' %}<span class="pill done">done</span>
         {% else %}<span class="pill cancelled">cancelled</span>{% endif %}
-        {% if t.status not in ('done','cancelled') and t.updated_at < stale_cutoff %}<span class="pill stale">stale</span>{% endif %}
+        {% if t.ref in stale_refs %}<span class="pill stale">stale</span>{% endif %}
       </td>
       <td>{{ t.created_at }}</td>
       <td>{{ t.updated_at }}</td>

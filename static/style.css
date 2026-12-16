@@ -91,6 +91,13 @@ table.dash td a:hover { text-decoration: underline; }
 .filter select { width: auto; }
 
 .events { line-height: 1.7; }
+.logbook { list-style: none; padding: 0; margin: 10px 0; }
+.logbook li {
+  font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.88rem;
+  padding: 8px 12px; border-left: 3px solid var(--accent);
+  background: var(--stale-bg); border-radius: 0 10px 10px 0; margin-bottom: 6px;
+  white-space: pre-wrap; word-break: break-word;
+}
 .update-form { border-top: 2px dashed var(--border); margin-top: 20px; padding-top: 6px; }
 
 .foot { text-align: center; color: var(--muted); margin-top: 28px; font-size: 0.85rem; }

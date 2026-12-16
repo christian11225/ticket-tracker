@@ -36,11 +36,35 @@ SMTP_TO = os.environ.get("SMTP_TO", "")  # comma separated
 STATUSES = ["open", "in_progress", "waiting_on_user", "done", "cancelled"]
 CLOSED_STATUSES = {"done", "cancelled"}
 SOURCES = ["topdesk", "outlook", "teams", "verbal", "self", "other"]
-THEMES = ["fruity-aero", "aero-dark"]
+THEMES = ["neo-light", "neo-dark"]  # first entry is the default theme
+
+
+def business_days_since(start_iso, end=None):
+    """Full working days (Mon-Fri) between start_iso and now."""
+    start = datetime.fromisoformat(start_iso)
+    end = end or datetime.now()
+    days = 0
+    d = start.date()
+    while d < end.date():
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            days += 1
+    return days
+
+
+def is_stale(t):
+    """Stale when a non-closed ticket has had no update for >= STALE_DAYS working days."""
+    if t["status"] in CLOSED_STATUSES:
+        return False
+    return business_days_since(t["updated_at"]) >= STALE_DAYS
 
 
 def now():
     return datetime.now().isoformat(timespec="seconds")
+
+
+def now_pretty():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def get_db():
@@ -177,16 +201,15 @@ def send_alert_email(subject, body):
 
 
 def stale_sweeper():
-    """Notify when a ticket is open > STALE_DAYS without any update."""
+    """Notify when a ticket is open >= STALE_DAYS working days without any update."""
     while True:
         time.sleep(300)
-        cutoff = (datetime.now() - timedelta(days=STALE_DAYS)).isoformat(timespec="seconds")
         today = datetime.now().date().isoformat()
         con = get_db()
-        stale = con.execute(
-            "SELECT * FROM tickets WHERE status NOT IN ('done','cancelled') AND updated_at < ?",
-            (cutoff,),
+        candidates = con.execute(
+            "SELECT * FROM tickets WHERE status NOT IN ('done','cancelled')"
         ).fetchall()
+        stale = [t for t in candidates if is_stale(t)]
         users = con.execute("SELECT id FROM users WHERE is_active = 1").fetchall()
         for t in stale:
             already = con.execute(
@@ -195,7 +218,7 @@ def stale_sweeper():
             ).fetchone()
             if already:
                 continue
-            msg = f"{t['ref']} '{t['title']}' has been {t['status']} for more than {STALE_DAYS} days without an update."
+            msg = f"{t['ref']} '{t['title']}' has been {t['status']} for {STALE_DAYS}+ working days without an update."
             for u in users:
                 con.execute(
                     "INSERT INTO notifications (user_id, ticket_id, kind, message, created_at) VALUES (?,?,?,?,?)",
@@ -310,11 +333,11 @@ def dashboard():
         (session["user_id"],),
     ).fetchall()
     con.close()
-    cutoff = (datetime.now() - timedelta(days=STALE_DAYS)).isoformat(timespec="seconds")
+    stale_refs = {t["ref"] for t in rows if is_stale(t)}
     return render_template(
         "dashboard.html", tickets=rows, statuses=STATUSES, sources=SOURCES,
         status_filter=status_filter, notifications=notifs, unread=unread_count(session["user_id"]),
-        stale_cutoff=cutoff, user=current_user(),
+        stale_refs=stale_refs, stale_days=STALE_DAYS, user=current_user(),
     )
 
 
@@ -370,16 +393,29 @@ def update_ticket(ref):
         con.close()
         abort(404)
     status = request.form.get("status") or t["status"]
-    description = (request.form.get("description") or "").strip()
+    note = (request.form.get("note") or "").strip()
     if status not in STATUSES:
         status = t["status"]
     ts = now()
+    # Description is an append-only logbook: new text is appended with a
+    # timestamp and can never be edited afterwards.
+    description = t["description"]
+    changed = status != t["status"]
+    if note:
+        entry = f"[{now_pretty()}] {note}"
+        description = (description + "\n" + entry) if description else entry
+        log_event(con, t["id"], session["user_id"], "note", note)
+        changed = True
+    if not changed:
+        con.close()
+        return redirect(url_for("ticket_detail", ref=ref))
     closed_at = ts if status in CLOSED_STATUSES and not t["closed_at"] else t["closed_at"]
     con.execute(
         "UPDATE tickets SET status = ?, description = ?, updated_at = ?, closed_at = ? WHERE id = ?",
         (status, description, ts, closed_at, t["id"]),
     )
-    log_event(con, t["id"], session["user_id"], "updated", f"status={t['status']} -> {status}")
+    if status != t["status"]:
+        log_event(con, t["id"], session["user_id"], "updated", f"status={t['status']} -> {status}")
     con.commit()
     con.close()
     return redirect(url_for("ticket_detail", ref=ref))

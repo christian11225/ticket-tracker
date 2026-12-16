@@ -1,0 +1,25 @@
+/* Theme: neo-dark — futuristic dark: deep navy glass with neon cyan/violet glow */
+:root {
+  --bg: linear-gradient(160deg, #070b16 0%, #0b1120 50%, #101731 100%);
+  --card-bg: rgba(17, 24, 44, 0.78);
+  --topbar-bg: rgba(10, 14, 28, 0.75);
+  --ink: #dbe4ff;
+  --muted: #7c89ad;
+  --border: #263154;
+  --input-bg: #0e1526;
+  --accent: #22d3ee;            /* neon cyan */
+  --accent-2: #a78bfa;          /* soft violet */
+  --btn-bg: #1b2440;
+  --btn-color: #dbe4ff;
+  --strawberry: #fb7185;
+  --orange: #fbbf24;
+  --lemon: #facc15;
+  --kiwi: #34d399;
+  --blueberry: #818cf8;
+  --stale-bg: rgba(34, 211, 238, 0.08);
+}
+.card, .topbar { backdrop-filter: blur(14px); border: 1px solid rgba(120, 140, 200, 0.18); }
+h1 { letter-spacing: -0.02em; text-shadow: 0 0 18px rgba(34, 211, 238, 0.25); }
+.btn.primary { box-shadow: 0 0 14px rgba(34, 211, 238, 0.35); }
+.ref, .ghost-ref { font-family: "SFMono-Regular", Consolas, monospace; }
+.ghost-ref { color: #0b1120; } /* invisible on the dark card, still copyable */

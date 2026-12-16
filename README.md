@@ -14,7 +14,7 @@ Topdesk, Outlook, Teams, a hallway conversation or your own ideas.
   in-app alert (and e-mail if SMTP is configured) — one per ticket per day
 - **Login with password + TOTP** (authenticator app); first visit runs a
   self-service setup where you create the admin account and enroll TOTP
-- **Theme switcher** ("fruity-aero" default, more themes can be added in
+- **Theme switcher** (`neo-light` default + `neo-dark`; more themes can be added in
   `static/themes/`)
 - Fully in English
 

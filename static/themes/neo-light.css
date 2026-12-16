@@ -1,0 +1,24 @@
+/* Theme: neo-light (default) — futuristic light: cool grey-blue glass, cyan/violet neon accents */
+:root {
+  --bg: linear-gradient(160deg, #e8ecf4 0%, #dfe6f2 45%, #e6e9f5 100%);
+  --card-bg: rgba(255, 255, 255, 0.82);
+  --topbar-bg: rgba(255, 255, 255, 0.72);
+  --ink: #1c2333;
+  --muted: #6b7590;
+  --border: #d4dcea;
+  --input-bg: #ffffff;
+  --accent: #0891b2;            /* cyan-600 */
+  --accent-2: #7c3aed;          /* violet-600 */
+  --btn-bg: #e3e9f5;
+  --btn-color: #1c2333;
+  --strawberry: #e11d48;
+  --orange: #d97706;
+  --lemon: #ca8a04;
+  --kiwi: #059669;
+  --blueberry: #4f46e5;
+  --stale-bg: rgba(8, 145, 178, 0.08);
+}
+body { backdrop-filter: blur(2px); }
+.card, .topbar { backdrop-filter: blur(14px); }
+h1 { letter-spacing: -0.02em; }
+.ref, .ghost-ref { font-family: "SFMono-Regular", Consolas, monospace; }
