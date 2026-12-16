@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Alerts — Ticket Tracker{% endblock %}
+{% block content %}
+<h1>Alerts</h1>
+{% if notifications %}
+<form method="post" action="{{ url_for('notifications_read') }}"><button class="btn small">Mark all as read</button></form>
+<ul class="events">
+  {% for n in notifications %}<li>{% if not n.is_read %}<strong>{% endif %}{{ n.message }} <em>({{ n.created_at }})</em>{% if not n.is_read %}</strong>{% endif %}</li>{% endfor %}
+</ul>
+{% else %}
+<p class="note">No alerts.</p>
+{% endif %}
+{% endblock %}

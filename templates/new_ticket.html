@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}New ticket — Ticket Tracker{% endblock %}
+{% block content %}
+<h1>New ticket</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="{{ url_for('new_ticket') }}">
+  <label for="title">Title</label>
+  <input type="text" id="title" name="title" required maxlength="200">
+  <label for="source">Source</label>
+  <select id="source" name="source">
+    {% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+  </select>
+  <label for="description">Description</label>
+  <textarea id="description" name="description" rows="5"></textarea>
+  <p class="note">After saving you get a unique ref (e.g. <code>TKT-4F7K2Q</code>). Paste it invisibly (white text) in your email — searching your mailbox for it finds the mail instantly.</p>
+  <button class="btn primary" type="submit">Create ticket</button>
+</form>
+{% endblock %}

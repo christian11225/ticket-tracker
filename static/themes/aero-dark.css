@@ -1,0 +1,20 @@
+/* Theme: aero-dark — dark glassy variant */
+:root {
+  --bg: linear-gradient(135deg, #1b1f3b 0%, #2b2350 50%, #3b1f47 100%);
+  --card-bg: rgba(28, 30, 54, 0.92);
+  --topbar-bg: rgba(20, 22, 42, 0.9);
+  --ink: #ece9f7;
+  --muted: #a79fc0;
+  --border: #453f6b;
+  --input-bg: #232642;
+  --accent: #8fa0ff;
+  --btn-bg: #34305a;
+  --btn-color: #ece9f7;
+  --strawberry: #ff5d8f;
+  --orange: #ffa94d;
+  --lemon: #ffd23f;
+  --kiwi: #7bd389;
+  --blueberry: #6c7bff;
+  --stale-bg: rgba(255, 93, 143, 0.12);
+}
+.ghost-ref { color: #1b1f3b; } /* invisible on the dark card, still copyable */

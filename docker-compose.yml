@@ -1,0 +1,20 @@
+services:
+  tickets:
+    build: .
+    container_name: tickets
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
+      - DB_PATH=/data/tickets.db
+      - STALE_DAYS=3
+      # Optional e-mail alerts:
+      # - SMTP_HOST=
+      # - SMTP_PORT=587
+      # - SMTP_USER=
+      # - SMTP_PASS=
+      # - SMTP_FROM=tickets@leiden.help
+      # - SMTP_TO=you@example.com

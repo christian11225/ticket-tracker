@@ -1,0 +1,96 @@
+/* Ticket Tracker — shared layout (theme colors live in static/themes/*.css) */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  padding-bottom: 40px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 12px 24px;
+  background: var(--topbar-bg);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.brand { font-weight: bold; font-size: 1.15rem; text-decoration: none; color: var(--ink); }
+.topnav { display: flex; align-items: center; gap: 1rem; }
+.topnav a { color: var(--ink); text-decoration: none; }
+.topnav a:hover { text-decoration: underline; }
+.theme-form select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 2px solid var(--border); background: var(--card-bg); color: var(--ink); }
+
+.card {
+  background: var(--card-bg);
+  border-radius: 24px;
+  box-shadow: 0 10px 32px rgba(0,0,0,0.14);
+  padding: 32px 36px;
+  max-width: 680px;
+  width: calc(100% - 48px);
+  margin: 28px auto 0;
+}
+.card.wide { max-width: 1080px; }
+
+h1 { margin: 0 0 6px; font-size: 1.8rem; }
+h2 { margin-top: 28px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.note { color: var(--muted); font-size: 0.9rem; }
+.error { color: #c81e4b; font-weight: bold; }
+.center { text-align: center; }
+.secret code { background: var(--border); padding: 2px 8px; border-radius: 6px; }
+
+label { display: block; font-weight: bold; margin: 16px 0 6px; }
+input[type="text"], input[type="password"], select, textarea {
+  width: 100%; padding: 10px 12px; border: 2px solid var(--border);
+  border-radius: 12px; font: inherit; background: var(--input-bg); color: var(--ink);
+}
+textarea { resize: vertical; }
+
+.btn {
+  display: inline-block; border: none; cursor: pointer; text-decoration: none;
+  padding: 10px 18px; border-radius: 12px; font: inherit; font-weight: bold;
+  background: var(--btn-bg); color: var(--btn-color); margin-top: 18px;
+}
+.btn.small { padding: 5px 12px; font-size: 0.85rem; margin-top: 8px; }
+.btn.primary { background: var(--accent); color: #fff; }
+
+.table-wrap { overflow-x: auto; }
+table.dash { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.92rem; }
+table.dash th, table.dash td { text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--border); vertical-align: top; }
+table.dash th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+table.dash td a { color: var(--accent); text-decoration: none; }
+table.dash td a:hover { text-decoration: underline; }
+.row-stale td { background: var(--stale-bg); }
+
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: bold; }
+.pill.open { background: var(--orange); color: #5c3a00; }
+.pill.progress { background: var(--blueberry); color: #fff; }
+.pill.waiting { background: var(--lemon); color: #5c4a00; }
+.pill.done { background: var(--kiwi); color: #1b5e20; }
+.pill.cancelled, .pill.stale { background: var(--strawberry); color: #fff; }
+
+.badge { background: var(--strawberry); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: 0.75rem; }
+
+/* The unique ref shown in white: invisible on the light card, but selectable/copyable,
+   and stays invisible when pasted into an email as white text. */
+.ghost-ref { color: #ffffff; font-size: 0.7rem; margin-left: 6px; cursor: copy; user-select: all; }
+
+.alerts { background: var(--stale-bg); border: 2px solid var(--strawberry); border-radius: 14px; padding: 12px 16px; margin-bottom: 16px; }
+.alerts ul { margin: 8px 0; }
+
+.filter { display: flex; align-items: flex-end; gap: 16px; }
+.filter label { margin: 0; }
+.filter select { width: auto; }
+
+.events { line-height: 1.7; }
+.update-form { border-top: 2px dashed var(--border); margin-top: 20px; padding-top: 6px; }
+
+.foot { text-align: center; color: var(--muted); margin-top: 28px; font-size: 0.85rem; }

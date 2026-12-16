@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Ticket Tracker{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='themes/' + theme + '.css') }}?v=1">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">🎫 Ticket Tracker</a>
+    <nav class="topnav">
+      {% if session.get('user_id') %}
+      <a href="{{ url_for('dashboard') }}">Tickets{% if unread %}<span class="badge">{{ unread }}</span>{% endif %}</a>
+      <a href="{{ url_for('notifications') }}">Alerts{% if unread %}<span class="badge">{{ unread }}</span>{% endif %}</a>
+      <a href="{{ url_for('new_ticket') }}">+ New ticket</a>
+      <form method="post" action="{{ url_for('set_theme') }}" class="theme-form">
+        <select name="theme" onchange="this.form.submit()" title="Theme">
+          {% for t in themes %}<option value="{{ t }}" {% if t == theme %}selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      </form>
+      <a href="{{ url_for('logout') }}">Log out</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="card {% block card_class %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="foot">tickets.leiden.help &middot; keep track of everything</footer>
+</body>
+</html>

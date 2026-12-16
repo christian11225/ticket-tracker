@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}First-time setup — Ticket Tracker{% endblock %}
+{% block content %}
+<h1>First-time setup</h1>
+<p class="sub">Create the first (admin) account. Scan the QR code or enter the secret in your authenticator app, then enter the 6-digit code to confirm.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if qr_data %}<p class="center"><img src="{{ qr_data }}" alt="QR code" width="180" height="180"></p>{% endif %}
+<p class="secret">Secret: <code>{{ secret }}</code></p>
+<p class="note">{{ otpauth }}</p>
+<form method="post" action="{{ url_for('setup') }}">
+  <label for="username">Username</label>
+  <input type="text" id="username" name="username" required autocomplete="username">
+  <label for="password">Password (min. 8 characters)</label>
+  <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+  <label for="totp">TOTP code from your authenticator</label>
+  <input type="text" id="totp" name="totp" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autocomplete="one-time-code">
+  <button class="btn primary" type="submit">Create account</button>
+</form>
+{% endblock %}

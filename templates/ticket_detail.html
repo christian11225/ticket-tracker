@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ t.ref }} — Ticket Tracker{% endblock %}
+{% block content %}
+<h1>{{ t.title }} <span class="ghost-ref" title="Click to copy (invisible when pasted in an email)" onclick="navigator.clipboard.writeText('{{ t.ref }}')">{{ t.ref }}</span></h1>
+<p class="sub">Ref <strong>{{ t.ref }}</strong> &middot; source: {{ t.source }} &middot; created {{ t.created_at }} &middot; last updated {{ t.updated_at }}</p>
+
+<form method="post" action="{{ url_for('update_ticket', ref=t.ref) }}" class="update-form">
+  <label for="status">Status</label>
+  <select id="status" name="status">
+    {% for s in statuses %}<option value="{{ s }}" {% if s == t.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select>
+  <label for="description">Description</label>
+  <textarea id="description" name="description" rows="5">{{ t.description }}</textarea>
+  <button class="btn primary" type="submit">Save</button>
+</form>
+
+<h2>History</h2>
+<ul class="events">
+  {% for e in events %}
+  <li><em>{{ e.created_at }}</em> — {{ e.username or '?' }}: {{ e.action }}{% if e.detail %} ({{ e.detail }}){% endif %}</li>
+  {% endfor %}
+</ul>
+<p><a href="{{ url_for('dashboard') }}">&larr; Back to overview</a></p>
+{% endblock %}
