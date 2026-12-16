@@ -67,6 +67,8 @@ table.dash { width: 100%; border-collapse: collapse; margin-top: 14px; font-size
 table.dash th, table.dash td { text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--border); vertical-align: top; }
 table.dash th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
 table.dash td a { color: var(--accent); text-decoration: none; }
+table.dash th a.sort { color: var(--muted); text-decoration: none; }
+table.dash th a.sort:hover { color: var(--accent); }
 table.dash td a:hover { text-decoration: underline; }
 .row-stale td { background: var(--stale-bg); }
 

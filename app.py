@@ -568,17 +568,37 @@ def set_theme():
     return resp
 
 
+SORTABLE = {"ref", "title", "source", "status", "created_at", "updated_at"}
+
+
+def fmt_dt(iso):
+    """'2026-12-16T20:14:03' -> 'wed 16-12-2026 20:14' (no seconds, lowercase weekday)."""
+    try:
+        dt = datetime.fromisoformat(iso)
+        return f"{dt.strftime('%a').lower()} {dt.strftime('%d-%m-%Y %H:%M')}"
+    except (ValueError, TypeError):
+        return iso or ""
+
+
+app.add_template_filter(fmt_dt, "fmt_dt")
+
+
 @app.route("/")
 @login_required
 def dashboard():
     status_filter = request.args.get("status", "")
+    sort = request.args.get("sort", "created_at")
+    direction = request.args.get("dir", "desc")
+    if sort not in SORTABLE:
+        sort = "created_at"
+    if direction not in ("asc", "desc"):
+        direction = "desc"
+    order = f"ORDER BY {sort} {direction.upper()}, id DESC"
     con = get_db()
     if status_filter in STATUSES:
-        rows = con.execute(
-            "SELECT * FROM tickets WHERE status = ? ORDER BY updated_at ASC", (status_filter,)
-        ).fetchall()
+        rows = con.execute(f"SELECT * FROM tickets WHERE status = ? {order}", (status_filter,)).fetchall()
     else:
-        rows = con.execute("SELECT * FROM tickets ORDER BY updated_at ASC").fetchall()
+        rows = con.execute(f"SELECT * FROM tickets {order}").fetchall()
     notifs = con.execute(
         "SELECT * FROM notifications WHERE user_id = ? AND is_read = 0 ORDER BY created_at DESC LIMIT 20",
         (session["user_id"],),
@@ -589,6 +609,7 @@ def dashboard():
         "dashboard.html", tickets=rows, statuses=STATUSES, sources=SOURCES,
         status_filter=status_filter, notifications=notifs, unread=unread_count(session["user_id"]),
         stale_refs=stale_refs, stale_days=STALE_DAYS, user=current_user(),
+        sort=sort, direction=direction,
     )
 
 

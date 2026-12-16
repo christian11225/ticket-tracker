@@ -9,7 +9,7 @@
 <div class="alerts">
   <strong>{{ unread }} unread alert(s):</strong>
   <ul>
-    {% for n in notifications %}<li>{{ n.message }} <em>({{ n.created_at }})</em></li>{% endfor %}
+    {% for n in notifications %}<li>{{ n.message }} <em>({{ n.created_at | fmt_dt }})</em></li>{% endfor %}
   </ul>
   <form method="post" action="{{ url_for('notifications_read') }}"><button class="btn small">Mark all as read</button></form>
 </div>
@@ -27,12 +27,13 @@
 
 {% set closed = tickets | selectattr('status', 'in', ['done', 'cancelled']) | list %}
 {% set active = tickets | rejectattr('status', 'in', ['done', 'cancelled']) | list %}
+{% macro sortlink(label, col) %}<a class="sort" href="{{ url_for('dashboard', status=status_filter, sort=col, dir=('desc' if sort == col and direction == 'asc' else 'asc')) }}">{{ label }}{% if sort == col %} {{ '▼' if direction == 'desc' else '▲' }}{% endif %}</a>{% endmacro %}
 
 {% if active %}
 <div class="table-wrap">
 <table class="dash">
   <thead>
-    <tr><th>Ref</th><th>Title</th><th>Source</th><th>Status</th><th>Created</th><th>Last updated</th></tr>
+    <tr><th>{{ sortlink('Ref', 'ref') }}</th><th>{{ sortlink('Title', 'title') }}</th><th>{{ sortlink('Source', 'source') }}</th><th>{{ sortlink('Status', 'status') }}</th><th>{{ sortlink('Created', 'created_at') }}</th><th>{{ sortlink('Last updated', 'updated_at') }}</th></tr>
   </thead>
   <tbody>
   {% for t in active %}
@@ -47,8 +48,8 @@
         {% else %}<span class="pill done">{{ t.status }}</span>{% endif %}
         {% if t.ref in stale_refs %}<span class="pill stale">stale</span>{% endif %}
       </td>
-      <td>{{ t.created_at }}</td>
-      <td>{{ t.updated_at }}</td>
+      <td>{{ t.created_at | fmt_dt }}</td>
+      <td>{{ t.updated_at | fmt_dt }}</td>
     </tr>
   {% endfor %}
   </tbody>
@@ -64,7 +65,7 @@
   <div class="table-wrap">
   <table class="dash">
     <thead>
-      <tr><th>Ref</th><th>Title</th><th>Source</th><th>Status</th><th>Created</th><th>Last updated</th></tr>
+      <tr><th>{{ sortlink('Ref', 'ref') }}</th><th>{{ sortlink('Title', 'title') }}</th><th>{{ sortlink('Source', 'source') }}</th><th>{{ sortlink('Status', 'status') }}</th><th>{{ sortlink('Created', 'created_at') }}</th><th>{{ sortlink('Last updated', 'updated_at') }}</th></tr>
     </thead>
     <tbody>
     {% for t in closed %}
@@ -73,8 +74,8 @@
         <td><a href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.title }}</a></td>
         <td>{{ t.source }}</td>
         <td><span class="pill done">{{ t.status }}</span></td>
-        <td>{{ t.created_at }}</td>
-        <td>{{ t.updated_at }}</td>
+        <td>{{ t.created_at | fmt_dt }}</td>
+        <td>{{ t.updated_at | fmt_dt }}</td>
       </tr>
     {% endfor %}
     </tbody>

@@ -2,7 +2,7 @@
 {% block title %}{{ t.ref }} — Ticket Tracker{% endblock %}
 {% block content %}
 <h1>{{ t.title }} <span class="ghost-chip" title="Click to copy — pastes as invisible white text in an email"><span class="ghost-ref" data-ref="{{ t.ref }}">{{ t.ref }}</span></span></h1>
-<p class="sub">Ref <strong>{{ t.ref }}</strong> &middot; source: {{ t.source }} &middot; created {{ t.created_at }} &middot; last updated {{ t.updated_at }}</p>
+<p class="sub">Ref <strong>{{ t.ref }}</strong> &middot; source: {{ t.source }} &middot; created {{ t.created_at | fmt_dt }} &middot; last updated {{ t.updated_at | fmt_dt }}</p>
 
 <h2>Logbook</h2>
 <p class="note">Entries are append-only: every addition gets a date and time and can never be changed afterwards.</p>
@@ -27,7 +27,7 @@
 <h2>History</h2>
 <ul class="events">
   {% for e in events %}
-  <li><em>{{ e.created_at }}</em> — {{ e.username or '?' }}: {{ e.action }}{% if e.detail %} ({{ e.detail }}){% endif %}</li>
+  <li><em>{{ e.created_at | fmt_dt }}</em> — {{ e.username or '?' }}: {{ e.action }}{% if e.detail %} ({{ e.detail }}){% endif %}</li>
   {% endfor %}
 </ul>
 <p><a href="{{ url_for('dashboard') }}">&larr; Back to overview</a></p>
