@@ -79,16 +79,21 @@ table.dash td a:hover { text-decoration: underline; }
 
 .badge { background: var(--strawberry); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: 0.75rem; }
 
-/* The unique ref: white text on a grey chip — visible in the app, but copied
-   text stays white, so it remains invisible when pasted into an email. */
-.ghost-ref {
-  color: #ffffff;
-  background: var(--ghost-bg, #9aa3b2);
-  font-size: 0.7rem;
+/* The unique ref: white small text inside a grey chip. The chip (background,
+   border) sits on the WRAPPER, so selecting/copying the text does not carry the
+   grey background along. A copy handler (static/copy.js) writes the clipboard
+   as white small text/html, so pasting into an email stays invisible. */
+.ghost-chip {
+  display: inline-block;
   margin-left: 6px;
   padding: 2px 7px;
   border-radius: 6px;
+  background: var(--ghost-bg, #9aa3b2);
   border: 1px dashed var(--ghost-border, #7c8698);
+}
+.ghost-ref {
+  color: #ffffff;
+  font-size: 0.7rem;
   cursor: copy;
   user-select: all;
 }

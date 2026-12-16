@@ -34,7 +34,7 @@
   <tbody>
   {% for t in tickets %}
     <tr class="{% if t.ref in stale_refs %}row-stale{% endif %}">
-      <td><a class="ref" href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.ref }}</a><span class="ghost-ref" title="Click to copy (invisible when pasted in an email)" onclick="navigator.clipboard.writeText('{{ t.ref }}')">{{ t.ref }}</span></td>
+      <td><a class="ref" href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.ref }}</a><span class="ghost-chip" title="Click to copy — pastes as invisible white text in an email"><span class="ghost-ref" data-ref="{{ t.ref }}">{{ t.ref }}</span></span></td>
       <td><a href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.title }}</a></td>
       <td>{{ t.source }}</td>
       <td>

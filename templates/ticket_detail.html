@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ t.ref }} — Ticket Tracker{% endblock %}
 {% block content %}
-<h1>{{ t.title }} <span class="ghost-ref" title="Click to copy (invisible when pasted in an email)" onclick="navigator.clipboard.writeText('{{ t.ref }}')">{{ t.ref }}</span></h1>
+<h1>{{ t.title }} <span class="ghost-chip" title="Click to copy — pastes as invisible white text in an email"><span class="ghost-ref" data-ref="{{ t.ref }}">{{ t.ref }}</span></span></h1>
 <p class="sub">Ref <strong>{{ t.ref }}</strong> &middot; source: {{ t.source }} &middot; created {{ t.created_at }} &middot; last updated {{ t.updated_at }}</p>
 
 <h2>Logbook</h2>
