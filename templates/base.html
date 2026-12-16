@@ -6,7 +6,7 @@
   <title>{% block title %}Ticket Tracker{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='themes/' + theme + '.css') }}?v=1">
-  {% if session.get('user_id') %}<script src="{{ url_for('static', filename='push.js') }}" defer></script>{% endif %}
+  {% if session.get('user_id') %}<script src="{{ url_for('static', filename='push.js') }}?v=2" defer></script>{% endif %}
 </head>
 <body>
   <header class="topbar">

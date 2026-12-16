@@ -16,9 +16,11 @@
       return;
     }
     try {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      const res = await fetch('/push/vapid-public');
+      const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+      await navigator.serviceWorker.ready;
+      const res = await fetch('/push/vapid-public', { cache: 'no-cache' });
       const { publicKey } = await res.json();
+      if (!publicKey || publicKey.length < 80) throw new Error('server returned an invalid VAPID key — hard-refresh the page (Ctrl+Shift+R) and try again');
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey)
