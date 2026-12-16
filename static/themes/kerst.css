@@ -65,7 +65,7 @@ body::after {
 @keyframes bulbsA { from { opacity: 0.55; } to { opacity: 1; } }
 @keyframes bulbsB { from { opacity: 1; } to { opacity: 0.55; } }
 
-/* ---- Falling snowflakes (SVG flake shapes, two layers at different sizes/speeds) ---- */
+/* ---- Falling snowflakes: small SVG flake centered in a large tile (flake ~12% of tile) ---- */
 .snow-layer, .snow-layer2 {
   position: fixed;
   left: 0; right: 0; top: 0;
@@ -73,25 +73,26 @@ body::after {
   pointer-events: none;
   z-index: 90;
 }
+/* flake drawn small inside a 100x100 viewBox so background-size does not blow it up */
 .snow-layer {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' fill='none'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5'/%3E%3C/g%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg stroke='%23e7f5ff' stroke-width='1.4' stroke-linecap='round' fill='none' opacity='0.85'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 180px 180px, 260px 260px;
-  background-position: 0 0, 90px 60px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%23ffffff' stroke-width='3' stroke-linecap='round' fill='none'%3E%3Cpath d='M50 44v12M45.6 47l8.8 6M54.4 47l-8.8 6M50 44l-2.5 2.5M50 44l2.5 2.5M50 56l-2.5-2.5M50 56l2.5-2.5'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%23e7f5ff' stroke-width='2.6' stroke-linecap='round' fill='none' opacity='0.85'%3E%3Cpath d='M50 46v8M46.9 48l6.2 4M53.1 48l-6.2 4'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 150px 150px, 230px 230px;
+  background-position: 0 0, 70px 90px;
   animation: snowfall 11s linear infinite;
 }
 .snow-layer2 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg stroke='%23ffffff' stroke-width='1.2' stroke-linecap='round' fill='none' opacity='0.7'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 340px 340px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' fill='none' opacity='0.7'%3E%3Cpath d='M50 44v12M45.6 47l8.8 6M54.4 47l-8.8 6M50 44l-2.5 2.5M50 44l2.5 2.5M50 56l-2.5-2.5M50 56l2.5-2.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 320px 320px;
   animation: snowfall2 17s linear infinite;
 }
 @keyframes snowfall {
-  from { background-position: 0 -180px, 90px -200px; }
-  to { background-position: 40px 180px, 90px 60px; }
+  from { background-position: 0 -150px, 70px -140px; }
+  to { background-position: 30px 150px, 70px 90px; }
 }
 @keyframes snowfall2 {
-  from { background-position: 0 -340px; }
-  to { background-position: -60px 340px; }
+  from { background-position: 0 -320px; }
+  to { background-position: -50px 320px; }
 }
 
 .card, .topbar { backdrop-filter: blur(10px); }
