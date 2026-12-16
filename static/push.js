@@ -33,7 +33,12 @@
       btn.textContent = '🔔 Browser alerts enabled';
       btn.disabled = true;
     } catch (e) {
-      btn.textContent = 'Enable alerts failed: ' + e.message;
+      let hint = e.name + ': ' + e.message;
+      if (/push service/i.test(e.message)) {
+        hint += ' — de push-service van je browser (FCM/Mozilla) is niet bereikbaar of weigerde de sleutel. In-app alerts en e-mail blijven wel werken.';
+      }
+      btn.textContent = 'Enable alerts failed — ' + hint;
+      btn.title = hint;
     }
   };
 })();
