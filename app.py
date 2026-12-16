@@ -721,6 +721,8 @@ def push_subscribe():
     if not endpoint or not keys.get("auth") or not keys.get("p256dh"):
         return jsonify({"error": "invalid subscription"}), 400
     con = get_db()
+    con.execute("DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?",
+                (session["user_id"], endpoint))
     con.execute(
         "INSERT INTO push_subscriptions (user_id, endpoint, auth, p256dh, created_at) VALUES (?,?,?,?,?)",
         (session["user_id"], endpoint, keys["auth"], keys["p256dh"], now()),
