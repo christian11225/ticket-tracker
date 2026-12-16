@@ -36,7 +36,7 @@ SMTP_TO = os.environ.get("SMTP_TO", "")  # comma separated
 STATUSES = ["open", "in_progress", "waiting_on_user", "done", "cancelled"]
 CLOSED_STATUSES = {"done", "cancelled"}
 SOURCES = ["topdesk", "outlook", "teams", "verbal", "self", "other"]
-THEMES = ["neo-light", "neo-dark"]  # first entry is the default theme
+THEMES = ["neo-light", "neo-dark", "kerst"]  # first entry is the default theme
 
 
 def business_days_since(start_iso, end=None):

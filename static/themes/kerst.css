@@ -1,0 +1,92 @@
+/* Theme: kerst — cozy winter night: snowfall, garland of lights on top, Christmas tree in the corner */
+:root {
+  --bg: linear-gradient(180deg, #0b1530 0%, #14264d 55%, #1d3560 100%);
+  --card-bg: rgba(255, 253, 247, 0.94);
+  --topbar-bg: rgba(11, 21, 48, 0.85);
+  --ink: #1c2333;
+  --muted: #6b7590;
+  --border: #d4dcea;
+  --input-bg: #ffffff;
+  --accent: #c92a2a;            /* christmas red */
+  --accent-2: #2f9e44;          /* christmas green */
+  --btn-bg: #e3e9f5;
+  --btn-color: #1c2333;
+  --strawberry: #e11d48;
+  --orange: #d97706;
+  --lemon: #ca8a04;
+  --kiwi: #059669;
+  --blueberry: #4f46e5;
+  --stale-bg: rgba(201, 42, 42, 0.07);
+  --ghost-bg: #b9c0cf;
+  --ghost-border: #8b94a8;
+}
+.topbar .brand, .topnav a { color: #ffe9a8; }
+.topnav a:hover { color: #fff; }
+
+/* Christmas tree, bottom right (inline SVG, no external files) */
+body::before {
+  content: "";
+  position: fixed;
+  right: 24px;
+  bottom: 0;
+  width: 300px;
+  height: 380px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 130'%3E%3Cpolygon points='50,4 78,44 22,44' fill='%232f9e44'/%3E%3Cpolygon points='50,26 86,74 14,74' fill='%232b8a3e'/%3E%3Cpolygon points='50,52 94,104 6,104' fill='%2323713a'/%3E%3Crect x='45' y='104' width='10' height='14' fill='%235c3d21'/%3E%3Ccircle cx='50' cy='6' r='5' fill='%23ffd43b'/%3E%3Ccircle cx='38' cy='40' r='3' fill='%23ff6b6b'/%3E%3Ccircle cx='62' cy='38' r='3' fill='%23ffd43b'/%3E%3Ccircle cx='30' cy='68' r='3' fill='%23ffd43b'/%3E%3Ccircle cx='70' cy='66' r='3' fill='%23ff6b6b'/%3E%3Ccircle cx='24' cy='96' r='3' fill='%23ffd43b'/%3E%3Ccircle cx='76' cy='94' r='3' fill='%23ff6b6b'/%3E%3Ccircle cx='50' cy='90' r='3' fill='%23ff8787'/%3E%3C/svg%3E") no-repeat bottom right / contain;
+}
+
+/* Garland of colored lights across the very top */
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 22px;
+  pointer-events: none;
+  z-index: 100;
+  background-image:
+    radial-gradient(circle 5px at 15px 10px, #ff5d5d 55%, rgba(0,0,0,0.35) 60%, transparent 66%),
+    radial-gradient(circle 5px at 45px 14px, #ffd43b 55%, rgba(0,0,0,0.35) 60%, transparent 66%),
+    radial-gradient(circle 5px at 75px 10px, #51cf66 55%, rgba(0,0,0,0.35) 60%, transparent 66%),
+    radial-gradient(circle 5px at 105px 14px, #4dabf7 55%, rgba(0,0,0,0.35) 60%, transparent 66%),
+    radial-gradient(circle 5px at 135px 10px, #e599f7 55%, rgba(0,0,0,0.35) 60%, transparent 66%);
+  background-size: 150px 22px;
+  background-repeat: repeat-x;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.25);
+  animation: twinkle 1.6s ease-in-out infinite alternate;
+}
+@keyframes twinkle { from { opacity: 0.75; } to { opacity: 1; } }
+
+/* Falling snow (single tiled layer looping seamlessly) */
+.snow-layer {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  pointer-events: none;
+  z-index: 90;
+  background-image:
+    radial-gradient(2px 2px at 25px 35px, #ffffff 50%, transparent 55%),
+    radial-gradient(3px 3px at 120px 90px, rgba(255,255,255,0.9) 50%, transparent 55%),
+    radial-gradient(2px 2px at 200px 160px, #ffffff 50%, transparent 55%),
+    radial-gradient(4px 4px at 60px 220px, rgba(255,255,255,0.8) 50%, transparent 55%),
+    radial-gradient(2px 2px at 170px 280px, #ffffff 50%, transparent 55%),
+    radial-gradient(3px 3px at 40px 330px, rgba(255,255,255,0.85) 50%, transparent 55%),
+    radial-gradient(2px 2px at 230px 60px, #ffffff 50%, transparent 55%),
+    radial-gradient(3px 3px at 90px 140px, rgba(255,255,255,0.9) 50%, transparent 55%);
+  background-size: 250px 380px;
+  animation: snowfall 9s linear infinite;
+}
+@keyframes snowfall {
+  from { background-position: 0 -380px; }
+  to { background-position: 0 380px; }
+}
+
+.card, .topbar { backdrop-filter: blur(10px); }
+h1 { color: var(--accent); }
+.btn.primary { background: linear-gradient(90deg, #c92a2a, #e03131); }
