@@ -6,6 +6,7 @@
   <title>{% block title %}Ticket Tracker{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='themes/' + theme + '.css') }}?v=1">
+  {% if session.get('user_id') %}<script src="{{ url_for('static', filename='push.js') }}" defer></script>{% endif %}
 </head>
 <body>
   <header class="topbar">
@@ -15,6 +16,8 @@
       <a href="{{ url_for('dashboard') }}">Tickets{% if unread %}<span class="badge">{{ unread }}</span>{% endif %}</a>
       <a href="{{ url_for('notifications') }}">Alerts{% if unread %}<span class="badge">{{ unread }}</span>{% endif %}</a>
       <a href="{{ url_for('new_ticket') }}">+ New ticket</a>
+      {% if user and user.role == 'admin' %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
+      <button id="push-btn" class="btn small" onclick="initPush(this)" title="Get browser push alerts for stale tickets">🔔 Alerts</button>
       <form method="post" action="{{ url_for('set_theme') }}" class="theme-form">
         <select name="theme" onchange="this.form.submit()" title="Theme">
           {% for t in themes %}<option value="{{ t }}" {% if t == theme %}selected{% endif %}>{{ t }}</option>{% endfor %}

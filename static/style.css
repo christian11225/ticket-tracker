@@ -101,3 +101,7 @@ table.dash td a:hover { text-decoration: underline; }
 .update-form { border-top: 2px dashed var(--border); margin-top: 20px; padding-top: 6px; }
 
 .foot { text-align: center; color: var(--muted); margin-top: 28px; font-size: 0.85rem; }
+.ok { color: var(--kiwi); font-weight: bold; }
+.inline-form { display: inline-block; margin-left: 10px; }
+.check { font-weight: normal; }
+.topnav .btn.small { margin-top: 0; padding: 4px 10px; }

@@ -1,0 +1,37 @@
+// Browser push subscription for Ticket Tracker alerts
+(function () {
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  window.initPush = async function (btn) {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      btn.textContent = 'Push not supported in this browser';
+      btn.disabled = true;
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      const res = await fetch('/push/vapid-public');
+      const { publicKey } = await res.json();
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey)
+      });
+      await fetch('/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(sub)
+      });
+      btn.textContent = '🔔 Browser alerts enabled';
+      btn.disabled = true;
+    } catch (e) {
+      btn.textContent = 'Enable alerts failed: ' + e.message;
+    }
+  };
+})();

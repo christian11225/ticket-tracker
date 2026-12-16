@@ -10,8 +10,14 @@ Topdesk, Outlook, Teams, a hallway conversation or your own ideas.
   title — copy it and paste it as white text into an email; searching your
   mailbox for the ref finds that mail instantly
 - **Statuses**: open / in progress / waiting on user / done / cancelled
-- **Stale alerts**: a ticket open > 3 days without an update triggers an
-  in-app alert (and e-mail if SMTP is configured) — one per ticket per day
+- **Stale alerts**: a ticket open >= 3 working days without an update triggers
+  an in-app alert, a browser push notification and (if SMTP is configured) an
+  e-mail — one per ticket per day
+- **Browser push notifications** (Web Push / VAPID): enable via the 🔔 button
+  in the top bar; stale tickets then also pop up as a system notification
+- **Admin panel** (`/admin`, role `admin`): SMTP settings (stored in the app DB
+  on the server only — never in git), a "test SMTP connection" button, a daily
+  e-mail overview of all open tickets, user list and push-subscription count
 - **Login with password + TOTP** (authenticator app); first visit runs a
   self-service setup where you create the admin account and enroll TOTP
 - **Theme switcher** (`neo-light` default + `neo-dark`; more themes can be added in

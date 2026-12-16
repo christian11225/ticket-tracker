@@ -124,6 +124,18 @@ def init_db():
             revoked INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            endpoint TEXT NOT NULL,
+            auth TEXT NOT NULL,
+            p256dh TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
         """
     )
     con.commit()
@@ -182,22 +194,152 @@ def unread_count(user_id):
     return n
 
 
+def get_setting(key, default=""):
+    con = get_db()
+    row = con.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    con.close()
+    return row["value"] if row else default
+
+
+def set_setting(key, value):
+    con = get_db()
+    con.execute(
+        "INSERT INTO settings (key, value) VALUES (?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )
+    con.commit()
+    con.close()
+
+
+def smtp_config():
+    """SMTP settings from the admin panel (DB, never in git); env vars as fallback."""
+    return {
+        "host": get_setting("smtp_host") or SMTP_HOST,
+        "port": int(get_setting("smtp_port") or SMTP_PORT),
+        "user": get_setting("smtp_user") or SMTP_USER,
+        "pass": get_setting("smtp_pass") or SMTP_PASS,
+        "from": get_setting("smtp_from") or SMTP_FROM,
+        "to": get_setting("smtp_to") or SMTP_TO,
+    }
+
+
 def send_alert_email(subject, body):
-    if not (SMTP_HOST and SMTP_TO):
+    cfg = smtp_config()
+    if not (cfg["host"] and cfg["to"]):
         return False
     import smtplib
     from email.message import EmailMessage
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = SMTP_FROM
-    msg["To"] = SMTP_TO
+    msg["From"] = cfg["from"]
+    msg["To"] = cfg["to"]
     msg.set_content(body)
-    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as s:
-        s.starttls()
-        if SMTP_USER:
-            s.login(SMTP_USER, SMTP_PASS)
+    with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as s:
+        try:
+            s.starttls()
+        except smtplib.SMTPNotSupportedError:
+            pass  # server without STARTTLS (e.g. internal relay)
+        if cfg["user"]:
+            s.login(cfg["user"], cfg["pass"])
         s.send_message(msg)
     return True
+
+
+def test_smtp_connection():
+    """Try to connect + login + send a test mail. Returns (ok, message)."""
+    cfg = smtp_config()
+    if not cfg["host"]:
+        return False, "No SMTP host configured."
+    import smtplib
+    from email.message import EmailMessage
+    try:
+        with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as s:
+            try:
+                s.starttls()
+            except smtplib.SMTPNotSupportedError:
+                pass
+            if cfg["user"]:
+                s.login(cfg["user"], cfg["pass"])
+            msg = EmailMessage()
+            msg["Subject"] = "[Ticket Tracker] SMTP test"
+            msg["From"] = cfg["from"]
+            msg["To"] = cfg["to"] or cfg["user"]
+            msg.set_content("This is a test message from Ticket Tracker. SMTP works!")
+            s.send_message(msg)
+        return True, f"Connected to {cfg['host']}:{cfg['port']}, logged in and test mail sent to {cfg['to'] or cfg['user']}."
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"
+
+
+# --- Web Push (browser notifications) ---
+
+def vapid_keys():
+    """Generate once, store in DB (never in git). Returns (public, private, subject)."""
+    pub = get_setting("vapid_public_key")
+    priv = get_setting("vapid_private_key")
+    if pub and priv:
+        return pub, priv, get_setting("vapid_subject") or "mailto:admin@leiden.help"
+    import base64
+    from cryptography.hazmat.primitives.asymmetric import ec
+    key = ec.generate_private_key(ec.SECP256R1())
+    nums = key.private_numbers()
+    pubn = key.public_key().public_numbers()
+    def b64url(n, length):
+        return base64.urlsafe_b64encode(n.to_bytes(length, "big")).rstrip(b"=").decode()
+    priv = b64url(nums.private_value, 32)
+    pub = "04" + b64url(pubn.x, 32) + b64url(pubn.y, 32)
+    subj = "mailto:admin@leiden.help"
+    set_setting("vapid_public_key", pub)
+    set_setting("vapid_private_key", priv)
+    set_setting("vapid_subject", subj)
+    return pub, priv, subj
+
+
+def send_push(user_ids, title, body):
+    """Send a web push notification to all subscriptions of the given users."""
+    pub, priv, subj = vapid_keys()
+    con = get_db()
+    subs = con.execute(
+        "SELECT * FROM push_subscriptions WHERE user_id IN (%s)" % ",".join("?" * len(user_ids)),
+        user_ids,
+    ).fetchall()
+    con.close()
+    if not subs:
+        return 0
+    import json as _json
+    from pywebpush import webpush, WebPushException
+    sent = 0
+    for s in subs:
+        info = {"endpoint": s["endpoint"], "keys": {"auth": s["auth"], "p256dh": s["p256dh"]}}
+        try:
+            webpush(info, data=_json.dumps({"title": title, "body": body}),
+                    vapid_private_key=priv, vapid_claims={"sub": subj})
+            sent += 1
+        except WebPushException:
+            pass  # e.g. expired subscription
+    return sent
+
+
+def send_daily_digest():
+    """Once a day (if enabled in admin panel): e-mail an overview of all open tickets."""
+    if get_setting("digest_enabled") != "1":
+        return
+    today = datetime.now().date().isoformat()
+    if get_setting("digest_last_sent") == today:
+        return
+    con = get_db()
+    rows = con.execute(
+        "SELECT ref, title, source, status, created_at, updated_at FROM tickets "
+        "WHERE status NOT IN ('done','cancelled') ORDER BY updated_at ASC"
+    ).fetchall()
+    con.close()
+    if not rows:
+        return
+    lines = [f"- {r['ref']} [{r['status']}] {r['title']} (source: {r['source']}, last update: {r['updated_at']})" for r in rows]
+    body = "Daily overview of open tickets:\n\n" + "\n".join(lines) + "\n"
+    if send_alert_email("[Ticket Tracker] Daily overview — %d open ticket(s)" % len(rows), body):
+        set_setting("digest_last_sent", today)
 
 
 def stale_sweeper():
@@ -225,8 +367,10 @@ def stale_sweeper():
                     (u["id"], t["id"], "stale", msg, now()),
                 )
             send_alert_email("[Ticket Tracker] Stale ticket " + t["ref"], msg)
+            send_push([u["id"] for u in users], "Stale ticket " + t["ref"], msg)
         con.commit()
         con.close()
+        send_daily_digest()
 
 
 @app.context_processor
@@ -446,6 +590,95 @@ def notifications_read():
 @app.route("/health")
 def health():
     return jsonify({"ok": True})
+
+
+@app.route("/sw.js")
+def service_worker():
+    return app.send_static_file("sw.js"), 200, {"Content-Type": "application/javascript",
+                                               "Service-Worker-Allowed": "/"}
+
+
+@app.route("/push/vapid-public")
+@login_required
+def vapid_public():
+    pub, _, _ = vapid_keys()
+    return jsonify({"publicKey": pub})
+
+
+@app.route("/push/subscribe", methods=["POST"])
+@login_required
+def push_subscribe():
+    data = request.get_json(force=True)
+    endpoint = (data.get("endpoint") or "").strip()
+    keys = data.get("keys") or {}
+    if not endpoint or not keys.get("auth") or not keys.get("p256dh"):
+        return jsonify({"error": "invalid subscription"}), 400
+    con = get_db()
+    con.execute(
+        "INSERT INTO push_subscriptions (user_id, endpoint, auth, p256dh, created_at) VALUES (?,?,?,?,?)",
+        (session["user_id"], endpoint, keys["auth"], keys["p256dh"], now()),
+    )
+    con.commit()
+    con.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/push/unsubscribe", methods=["POST"])
+@login_required
+def push_unsubscribe():
+    data = request.get_json(force=True)
+    con = get_db()
+    con.execute("DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?",
+                (session["user_id"], data.get("endpoint", "")))
+    con.commit()
+    con.close()
+    return jsonify({"ok": True})
+
+
+def admin_required(fn):
+    def wrapper(*args, **kwargs):
+        if "user_id" not in session:
+            return redirect(url_for("login"))
+        if current_user()["role"] != "admin":
+            abort(403)
+        return fn(*args, **kwargs)
+    wrapper.__name__ = fn.__name__
+    return wrapper
+
+
+@app.route("/admin", methods=["GET", "POST"])
+@admin_required
+def admin():
+    if request.method == "POST":
+        for key in ("smtp_host", "smtp_port", "smtp_user", "smtp_pass", "smtp_from", "smtp_to"):
+            set_setting(key, (request.form.get(key) or "").strip())
+        set_setting("digest_enabled", "1" if request.form.get("digest_enabled") else "0")
+        return redirect(url_for("admin", saved=1))
+    con = get_db()
+    users = con.execute("SELECT id, username, role, is_active, last_login, created_at FROM users ORDER BY created_at").fetchall()
+    sub_count = con.execute("SELECT COUNT(*) AS c FROM push_subscriptions").fetchone()["c"]
+    con.close()
+    cfg = smtp_config()
+    settings = {
+        "smtp_host": get_setting("smtp_host"), "smtp_port": get_setting("smtp_port"),
+        "smtp_user": get_setting("smtp_user"), "smtp_pass": get_setting("smtp_pass"),
+        "smtp_from": get_setting("smtp_from"), "smtp_to": get_setting("smtp_to"),
+        "digest_enabled": get_setting("digest_enabled") == "1",
+    }
+    return render_template("admin.html", users=users, sub_count=sub_count, settings=settings,
+                           cfg=cfg, saved=request.args.get("saved") == "1", user=current_user())
+
+
+@app.route("/admin/smtp/test", methods=["POST"])
+@admin_required
+def admin_smtp_test():
+    ok, msg = test_smtp_connection()
+    return render_template("admin.html", users=[], sub_count=0, settings={
+        "smtp_host": get_setting("smtp_host"), "smtp_port": get_setting("smtp_port"),
+        "smtp_user": get_setting("smtp_user"), "smtp_pass": get_setting("smtp_pass"),
+        "smtp_from": get_setting("smtp_from"), "smtp_to": get_setting("smtp_to"),
+        "digest_enabled": get_setting("digest_enabled") == "1",
+    }, cfg=smtp_config(), test_result=(ok, msg), user=current_user())
 
 
 init_db()
