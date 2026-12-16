@@ -13,4 +13,6 @@
   <input type="text" id="totp" name="totp" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autocomplete="one-time-code">
   <button class="btn primary" type="submit">Log in</button>
 </form>
+<p class="note"><a href="{{ url_for('reset') }}">Forgot your password?</a> Reset it with your username + TOTP code.</p>
+{% if ok %}<p class="ok">{{ ok }}</p>{% endif %}
 {% endblock %}

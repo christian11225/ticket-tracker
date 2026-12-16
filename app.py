@@ -128,6 +128,13 @@ def init_db():
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL DEFAULT ''
         );
+        CREATE TABLE IF NOT EXISTS auth_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ip TEXT NOT NULL,
+            username TEXT NOT NULL DEFAULT '',
+            success INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS push_subscriptions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id),
@@ -275,20 +282,29 @@ def test_smtp_connection():
 # --- Web Push (browser notifications) ---
 
 def vapid_keys():
-    """Generate once, store in DB (never in git). Returns (public, private, subject)."""
+    """Generate once, store in DB (never in git). Returns (public, private, subject).
+
+    The public key is a single base64url string of the 65-byte uncompressed
+    point (0x04 || X || Y) — that is what the browser expects as applicationServerKey.
+    """
+    import base64
     pub = get_setting("vapid_public_key")
     priv = get_setting("vapid_private_key")
     if pub and priv:
-        return pub, priv, get_setting("vapid_subject") or "mailto:admin@leiden.help"
-    import base64
+        try:
+            raw = base64.urlsafe_b64decode(pub + "=" * (-len(pub) % 4))
+            if len(raw) == 65 and raw[0] == 4:
+                return pub, priv, get_setting("vapid_subject") or "mailto:admin@leiden.help"
+        except Exception:
+            pass  # old/broken format -> regenerate below
     from cryptography.hazmat.primitives.asymmetric import ec
     key = ec.generate_private_key(ec.SECP256R1())
     nums = key.private_numbers()
     pubn = key.public_key().public_numbers()
-    def b64url(n, length):
-        return base64.urlsafe_b64encode(n.to_bytes(length, "big")).rstrip(b"=").decode()
-    priv = b64url(nums.private_value, 32)
-    pub = "04" + b64url(pubn.x, 32) + b64url(pubn.y, 32)
+    def b64url_bytes(b):
+        return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+    priv = b64url_bytes(nums.private_value.to_bytes(32, "big"))
+    pub = b64url_bytes(b"\x04" + pubn.x.to_bytes(32, "big") + pubn.y.to_bytes(32, "big"))
     subj = "mailto:admin@leiden.help"
     set_setting("vapid_public_key", pub)
     set_setting("vapid_private_key", priv)
@@ -424,6 +440,57 @@ def setup():
     return render_template("setup.html", otpauth=otpauth, qr_data=qr_data, secret=pending)
 
 
+# --- Brute-force protection (fail2ban-style, in-app) ---
+MAX_FAILS = 5
+FAIL_WINDOW = 600  # seconds
+
+
+def auth_fails(ip, username):
+    con = get_db()
+    cutoff = (datetime.now() - timedelta(seconds=FAIL_WINDOW)).isoformat(timespec="seconds")
+    rows = con.execute(
+        "SELECT ip, username FROM auth_attempts WHERE success = 0 AND created_at > ?",
+        (cutoff,),
+    ).fetchall()
+    con.close()
+    by_ip = sum(1 for r in rows if r["ip"] == ip)
+    by_user = sum(1 for r in rows if r["username"].lower() == username.lower())
+    return max(by_ip, by_user)
+
+
+def log_auth_attempt(ip, username, success):
+    con = get_db()
+    con.execute(
+        "INSERT INTO auth_attempts (ip, username, success, created_at) VALUES (?,?,?,?)",
+        (ip, username, 1 if success else 0, now()),
+    )
+    con.commit()
+    con.close()
+
+
+def clear_auth_attempts(ip, username):
+    con = get_db()
+    con.execute("DELETE FROM auth_attempts WHERE ip = ? OR lower(username) = lower(?)", (ip, username))
+    con.commit()
+    con.close()
+
+
+def too_many_attempts(ip, username):
+    """True (with retry-after seconds) when this ip/username is temporarily blocked."""
+    fails = auth_fails(ip, username)
+    if fails >= MAX_FAILS:
+        con = get_db()
+        row = con.execute(
+            "SELECT created_at FROM auth_attempts WHERE success = 0 AND (ip = ? OR lower(username) = lower(?)) "
+            "ORDER BY created_at DESC LIMIT 1",
+            (ip, username),
+        ).fetchone()
+        con.close()
+        retry = FAIL_WINDOW - int((datetime.now() - datetime.fromisoformat(row["created_at"])).total_seconds())
+        return True, max(retry, 1)
+    return False, 0
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if user_count() == 0:
@@ -432,17 +499,57 @@ def login():
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
         totp = (request.form.get("totp") or "").strip()
+        ip = request.remote_addr or "unknown"
+        blocked, retry = too_many_attempts(ip, username)
+        if blocked:
+            return render_template("login.html",
+                                   error=f"Too many failed attempts. Try again in {retry // 60 + 1} minute(s)."), 429
         user = get_user(username)
         if user and user["is_active"] and check_password_hash(user["password_hash"], password) \
                 and pyotp.TOTP(user["totp_secret"]).verify(totp, valid_window=1):
+            log_auth_attempt(ip, username, True)
+            clear_auth_attempts(ip, username)
             con = get_db()
             con.execute("UPDATE users SET last_login = ? WHERE id = ?", (now(), user["id"]))
             con.commit()
             con.close()
             session["user_id"] = user["id"]
             return redirect(url_for("dashboard"))
+        log_auth_attempt(ip, username, False)
         return render_template("login.html", error="Invalid username, password or TOTP code."), 401
     return render_template("login.html")
+
+
+@app.route("/reset", methods=["GET", "POST"])
+def reset():
+    """Password reset with username + TOTP code (no e-mail needed)."""
+    if user_count() == 0:
+        return redirect(url_for("setup"))
+    if request.method == "POST":
+        username = (request.form.get("username") or "").strip()
+        totp = (request.form.get("totp") or "").strip()
+        new_password = request.form.get("new_password") or ""
+        ip = request.remote_addr or "unknown"
+        blocked, retry = too_many_attempts(ip, username)
+        if blocked:
+            return render_template("reset.html",
+                                   error=f"Too many failed attempts. Try again in {retry // 60 + 1} minute(s)."), 429
+        user = get_user(username)
+        if user and user["is_active"] and pyotp.TOTP(user["totp_secret"]).verify(totp, valid_window=1):
+            if len(new_password) < 8:
+                log_auth_attempt(ip, username, False)
+                return render_template("reset.html", error="Password must be at least 8 characters."), 400
+            con = get_db()
+            con.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                        (generate_password_hash(new_password), user["id"]))
+            con.commit()
+            con.close()
+            log_auth_attempt(ip, username, True)
+            clear_auth_attempts(ip, username)
+            return render_template("login.html", ok="Password changed. Log in with your new password and TOTP code.")
+        log_auth_attempt(ip, username, False)
+        return render_template("reset.html", error="Invalid username or TOTP code."), 401
+    return render_template("reset.html")
 
 
 @app.route("/logout")
