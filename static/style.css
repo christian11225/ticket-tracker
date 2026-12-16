@@ -106,6 +106,10 @@ table.dash td a:hover { text-decoration: underline; }
 .filter select { width: auto; }
 
 .events { line-height: 1.7; }
+details.closed { margin-top: 22px; border-top: 2px dashed var(--border); padding-top: 10px; }
+details.closed summary { cursor: pointer; color: var(--muted); font-weight: bold; }
+details.closed summary:hover { color: var(--ink); }
+
 .logbook { list-style: none; padding: 0; margin: 10px 0; }
 .logbook li {
   font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.88rem;

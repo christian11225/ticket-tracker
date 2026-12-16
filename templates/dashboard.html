@@ -25,14 +25,17 @@
   <a class="btn primary" href="{{ url_for('new_ticket') }}">+ New ticket</a>
 </form>
 
-{% if tickets %}
+{% set closed = tickets | selectattr('status', 'in', ['done', 'cancelled']) | list %}
+{% set active = tickets | rejectattr('status', 'in', ['done', 'cancelled']) | list %}
+
+{% if active %}
 <div class="table-wrap">
 <table class="dash">
   <thead>
     <tr><th>Ref</th><th>Title</th><th>Source</th><th>Status</th><th>Created</th><th>Last updated</th></tr>
   </thead>
   <tbody>
-  {% for t in tickets %}
+  {% for t in active %}
     <tr class="{% if t.ref in stale_refs %}row-stale{% endif %}">
       <td><a class="ref" href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.ref }}</a><span class="ghost-chip" title="Click to copy — pastes as invisible white text in an email"><span class="ghost-ref" data-ref="{{ t.ref }}">{{ t.ref }}</span></span></td>
       <td><a href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.title }}</a></td>
@@ -41,8 +44,7 @@
         {% if t.status == 'open' %}<span class="pill open">open</span>
         {% elif t.status == 'in_progress' %}<span class="pill progress">in progress</span>
         {% elif t.status == 'waiting_on_user' %}<span class="pill waiting">waiting on user</span>
-        {% elif t.status == 'done' %}<span class="pill done">done</span>
-        {% else %}<span class="pill cancelled">cancelled</span>{% endif %}
+        {% else %}<span class="pill done">{{ t.status }}</span>{% endif %}
         {% if t.ref in stale_refs %}<span class="pill stale">stale</span>{% endif %}
       </td>
       <td>{{ t.created_at }}</td>
@@ -52,7 +54,32 @@
   </tbody>
 </table>
 </div>
-{% else %}
+{% elif not closed %}
 <p class="note">No tickets yet. <a href="{{ url_for('new_ticket') }}">Create the first one</a>.</p>
+{% endif %}
+
+{% if closed %}
+<details class="closed">
+  <summary>Closed tickets ({{ closed | length }}) — click to expand</summary>
+  <div class="table-wrap">
+  <table class="dash">
+    <thead>
+      <tr><th>Ref</th><th>Title</th><th>Source</th><th>Status</th><th>Created</th><th>Last updated</th></tr>
+    </thead>
+    <tbody>
+    {% for t in closed %}
+      <tr>
+        <td><a class="ref" href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.ref }}</a><span class="ghost-chip" title="Click to copy — pastes as invisible white text in an email"><span class="ghost-ref" data-ref="{{ t.ref }}">{{ t.ref }}</span></span></td>
+        <td><a href="{{ url_for('ticket_detail', ref=t.ref) }}">{{ t.title }}</a></td>
+        <td>{{ t.source }}</td>
+        <td><span class="pill done">{{ t.status }}</span></td>
+        <td>{{ t.created_at }}</td>
+        <td>{{ t.updated_at }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
 {% endif %}
 {% endblock %}
