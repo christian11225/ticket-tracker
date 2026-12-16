@@ -79,9 +79,19 @@ table.dash td a:hover { text-decoration: underline; }
 
 .badge { background: var(--strawberry); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: 0.75rem; }
 
-/* The unique ref shown in white: invisible on the light card, but selectable/copyable,
-   and stays invisible when pasted into an email as white text. */
-.ghost-ref { color: #ffffff; font-size: 0.7rem; margin-left: 6px; cursor: copy; user-select: all; }
+/* The unique ref: white text on a grey chip — visible in the app, but copied
+   text stays white, so it remains invisible when pasted into an email. */
+.ghost-ref {
+  color: #ffffff;
+  background: var(--ghost-bg, #9aa3b2);
+  font-size: 0.7rem;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px dashed var(--ghost-border, #7c8698);
+  cursor: copy;
+  user-select: all;
+}
 
 .alerts { background: var(--stale-bg); border: 2px solid var(--strawberry); border-radius: 14px; padding: 12px 16px; margin-bottom: 16px; }
 .alerts ul { margin: 8px 0; }

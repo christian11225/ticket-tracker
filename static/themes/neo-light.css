@@ -17,6 +17,8 @@
   --kiwi: #059669;
   --blueberry: #4f46e5;
   --stale-bg: rgba(8, 145, 178, 0.08);
+  --ghost-bg: #b9c0cf;
+  --ghost-border: #8b94a8;
 }
 body { backdrop-filter: blur(2px); }
 .card, .topbar { backdrop-filter: blur(14px); }

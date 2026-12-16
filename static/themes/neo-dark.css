@@ -17,9 +17,10 @@
   --kiwi: #34d399;
   --blueberry: #818cf8;
   --stale-bg: rgba(34, 211, 238, 0.08);
+  --ghost-bg: #4a5578;
+  --ghost-border: #6b78a8;
 }
 .card, .topbar { backdrop-filter: blur(14px); border: 1px solid rgba(120, 140, 200, 0.18); }
 h1 { letter-spacing: -0.02em; text-shadow: 0 0 18px rgba(34, 211, 238, 0.25); }
 .btn.primary { box-shadow: 0 0 14px rgba(34, 211, 238, 0.35); }
 .ref, .ghost-ref { font-family: "SFMono-Regular", Consolas, monospace; }
-.ghost-ref { color: #0b1120; } /* invisible on the dark card, still copyable */
