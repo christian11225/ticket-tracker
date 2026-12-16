@@ -14,7 +14,7 @@
 <p class="note">No entries yet.</p>
 {% endif %}
 
-<form method="post" action="{{ url_for('update_ticket', ref=t.ref) }}" class="update-form">
+<form method="post" action="{{ url_for('update_ticket', ref=t.ref) }}" class="update-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <label for="status">Status</label>
   <select id="status" name="status">
     {% for s in statuses %}<option value="{{ s }}" {% if s == t.status %}selected{% endif %}>{{ s }}</option>{% endfor %}

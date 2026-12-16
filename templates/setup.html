@@ -7,7 +7,7 @@
 {% if qr_data %}<p class="center"><img src="{{ qr_data }}" alt="QR code" width="180" height="180"></p>{% endif %}
 <p class="secret">Secret: <code>{{ secret }}</code></p>
 <p class="note">{{ otpauth }}</p>
-<form method="post" action="{{ url_for('setup') }}">
+<form method="post" action="{{ url_for('setup') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <label for="username">Username</label>
   <input type="text" id="username" name="username" required autocomplete="username">
   <label for="password">Password (min. 8 characters)</label>

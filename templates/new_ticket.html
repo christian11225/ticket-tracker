@@ -3,7 +3,7 @@
 {% block content %}
 <h1>New ticket</h1>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
-<form method="post" action="{{ url_for('new_ticket') }}">
+<form method="post" action="{{ url_for('new_ticket') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <label for="title">Title</label>
   <input type="text" id="title" name="title" required maxlength="200">
   <label for="source">Source</label>

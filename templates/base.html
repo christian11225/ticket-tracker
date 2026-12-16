@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Ticket Tracker{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='themes/' + theme + '.css') }}?v=1">
@@ -20,12 +21,12 @@
       <a href="{{ url_for('new_ticket') }}">+ New ticket</a>
       {% if user and user.role == 'admin' %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
       <button id="push-btn" class="btn small" onclick="initPush(this)" title="Get browser push alerts for stale tickets">🔔 Alerts</button>
-      <form method="post" action="{{ url_for('set_theme') }}" class="theme-form">
+      <form method="post" action="{{ url_for('set_theme') }}" class="theme-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <select name="theme" onchange="this.form.submit()" title="Theme">
           {% for t in themes %}<option value="{{ t }}" {% if t == theme %}selected{% endif %}>{{ t }}</option>{% endfor %}
         </select>
       </form>
-      <a href="{{ url_for('logout') }}">Log out</a>
+      <form method="post" action="{{ url_for('logout') }}" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn small" type="submit">Log out</button></form>
       {% endif %}
     </nav>
   </header>

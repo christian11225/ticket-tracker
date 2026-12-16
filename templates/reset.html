@@ -4,7 +4,7 @@
 <h1>Reset password</h1>
 <p class="sub">Enter your username, a valid TOTP code from your authenticator app, and a new password.</p>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
-<form method="post" action="{{ url_for('reset') }}">
+<form method="post" action="{{ url_for('reset') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <label for="username">Username</label>
   <input type="text" id="username" name="username" required autocomplete="username">
   <label for="totp">TOTP code</label>

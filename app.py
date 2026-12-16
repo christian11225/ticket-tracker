@@ -8,6 +8,7 @@ Schema is prepared for a future admin panel, roles and an AI API
 import os
 import re
 import secrets
+import socket
 import sqlite3
 import threading
 import time
@@ -19,7 +20,29 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+_secret = os.environ.get("SECRET_KEY")
+if not _secret:
+    raise RuntimeError("SECRET_KEY env var is required (no fallback)")
+app.secret_key = _secret
+app.config.update(
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    MAX_CONTENT_LENGTH=64 * 1024,
+)
+# Only trust X-Forwarded-* from our own reverse proxy (Cloudflare tunnel)
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+@app.after_request
+def security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    resp.headers.setdefault("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'")
+    if request.path.startswith("/push/") or request.path.startswith("/share/"):
+        resp.headers.setdefault("Cache-Control", "no-store")
+    return resp
 
 DB_PATH = os.environ.get("DB_PATH", "/data/tickets.db")
 STALE_DAYS = int(os.environ.get("STALE_DAYS", "3"))
@@ -68,8 +91,10 @@ def now_pretty():
 
 
 def get_db():
-    con = sqlite3.connect(DB_PATH)
+    con = sqlite3.connect(DB_PATH, timeout=10)
     con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA busy_timeout=10000")
     return con
 
 
@@ -85,7 +110,9 @@ def init_db():
             role TEXT NOT NULL DEFAULT 'user',   -- prepared: 'admin' / 'user'
             is_active INTEGER NOT NULL DEFAULT 1,
             created_at TEXT NOT NULL,
-            last_login TEXT
+            last_login TEXT,
+            session_version INTEGER NOT NULL DEFAULT 0,
+            last_totp_step INTEGER NOT NULL DEFAULT -1
         );
         CREATE TABLE IF NOT EXISTS tickets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -145,6 +172,12 @@ def init_db():
         );
         """
     )
+    # migrate older databases
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(users)").fetchall()}
+    if "session_version" not in cols:
+        con.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
+    if "last_totp_step" not in cols:
+        con.execute("ALTER TABLE users ADD COLUMN last_totp_step INTEGER NOT NULL DEFAULT -1")
     con.commit()
     con.close()
 
@@ -174,9 +207,27 @@ def user_count():
     return n
 
 
+def verify_totp(user, code):
+    """TOTP verify with replay protection (remember last used time step)."""
+    totp = pyotp.TOTP(user["totp_secret"])
+    if not totp.verify(code, valid_window=1):
+        return False
+    step = int(time.time() // 30)
+    # accept current or previous window, but never reuse the same step twice
+    if step <= user["last_totp_step"]:
+        return False
+    con = get_db()
+    con.execute("UPDATE users SET last_totp_step = ? WHERE id = ?", (step, user["id"]))
+    con.commit()
+    con.close()
+    return True
+
+
 def login_required(fn):
     def wrapper(*args, **kwargs):
-        if "user_id" not in session:
+        user = current_user() if "user_id" in session else None
+        if user is None or not user["is_active"] or user["session_version"] != session.get("sv", -1):
+            session.clear()
             if user_count() == 0:
                 return redirect(url_for("setup"))
             return redirect(url_for("login"))
@@ -243,10 +294,13 @@ def send_alert_email(subject, body):
     msg["To"] = cfg["to"]
     msg.set_content(body)
     with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as s:
-        try:
-            s.starttls()
-        except smtplib.SMTPNotSupportedError:
-            pass  # server without STARTTLS (e.g. internal relay)
+        if os.environ.get("SMTP_ALLOW_INSECURE") == "1":
+            try:
+                s.starttls()
+            except smtplib.SMTPNotSupportedError:
+                pass
+        else:
+            s.starttls()  # TLS verplicht
         if cfg["user"]:
             s.login(cfg["user"], cfg["pass"])
         s.send_message(msg)
@@ -262,10 +316,13 @@ def test_smtp_connection():
     from email.message import EmailMessage
     try:
         with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as s:
-            try:
+            if os.environ.get("SMTP_ALLOW_INSECURE") == "1":
+                try:
+                    s.starttls()
+                except smtplib.SMTPNotSupportedError:
+                    pass
+            else:
                 s.starttls()
-            except smtplib.SMTPNotSupportedError:
-                pass
             if cfg["user"]:
                 s.login(cfg["user"], cfg["pass"])
             msg = EmailMessage()
@@ -389,19 +446,42 @@ def stale_sweeper():
         send_daily_digest()
 
 
+def csrf_token():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_hex(16)
+    return session["csrf"]
+
+
+def csrf_protect(fn):
+    def wrapper(*args, **kwargs):
+        if request.method in ("POST", "PUT", "DELETE"):
+            tok = request.form.get("csrf") or request.headers.get("X-CSRF-Token")
+            if not tok or not secrets.compare_digest(tok, session.get("csrf", "")):
+                abort(400, "Invalid CSRF token")
+        return fn(*args, **kwargs)
+    wrapper.__name__ = fn.__name__
+    return wrapper
+
+
 @app.context_processor
 def inject_globals():
     theme = request.cookies.get("theme", THEMES[0])
     if theme not in THEMES:
         theme = THEMES[0]
     unread = unread_count(session["user_id"]) if "user_id" in session else 0
-    return {"theme": theme, "themes": THEMES, "unread": unread}
+    return {"csrf_token": csrf_token, "theme": theme, "themes": THEMES, "unread": unread}
+
+
+SETUP_TOKEN = os.environ.get("SETUP_TOKEN", "")
 
 
 @app.route("/setup", methods=["GET", "POST"])
+@csrf_protect
 def setup():
     if user_count() > 0:
         return redirect(url_for("login"))
+    if SETUP_TOKEN and request.args.get("token") != SETUP_TOKEN and request.form.get("token") != SETUP_TOKEN:
+        abort(404)
     pending = session.get("setup_secret")
     if request.method == "POST":
         username = (request.form.get("username") or "").strip()
@@ -411,17 +491,19 @@ def setup():
             return render_template("setup.html", error="Username must be 3-40 characters: letters, numbers, - or _."), 400
         if len(password) < 8:
             return render_template("setup.html", error="Password must be at least 8 characters."), 400
-        if not pending or not pyotp.TOTP(pending).verify(totp, valid_window=1):
+        if not pending or not pyotp.TOTP(pending).verify(totp, valid_window=1):  # setup: fresh secret, no replay concern
             return render_template("setup.html", error="Invalid TOTP code."), 400
         con = get_db()
-        con.execute(
+        cur = con.execute(
             "INSERT INTO users (username, password_hash, totp_secret, role, created_at) VALUES (?,?,?,?,?)",
             (username, generate_password_hash(password), pending, "admin", now()),
         )
         con.commit()
+        uid = cur.lastrowid
         con.close()
         session.pop("setup_secret", None)
-        session["user_id"] = 1
+        session["user_id"] = uid
+        session["sv"] = 0
         return redirect(url_for("dashboard"))
     if not pending:
         pending = pyotp.random_base32()
@@ -492,6 +574,7 @@ def too_many_attempts(ip, username):
 
 
 @app.route("/login", methods=["GET", "POST"])
+@csrf_protect
 def login():
     if user_count() == 0:
         return redirect(url_for("setup"))
@@ -506,7 +589,7 @@ def login():
                                    error=f"Too many failed attempts. Try again in {retry // 60 + 1} minute(s)."), 429
         user = get_user(username)
         if user and user["is_active"] and check_password_hash(user["password_hash"], password) \
-                and pyotp.TOTP(user["totp_secret"]).verify(totp, valid_window=1):
+                and verify_totp(user, totp):
             log_auth_attempt(ip, username, True)
             clear_auth_attempts(ip, username)
             con = get_db()
@@ -514,6 +597,7 @@ def login():
             con.commit()
             con.close()
             session["user_id"] = user["id"]
+            session["sv"] = user["session_version"]
             return redirect(url_for("dashboard"))
         log_auth_attempt(ip, username, False)
         return render_template("login.html", error="Invalid username, password or TOTP code."), 401
@@ -521,6 +605,7 @@ def login():
 
 
 @app.route("/reset", methods=["GET", "POST"])
+@csrf_protect
 def reset():
     """Password reset with username + TOTP code (no e-mail needed)."""
     if user_count() == 0:
@@ -535,15 +620,16 @@ def reset():
             return render_template("reset.html",
                                    error=f"Too many failed attempts. Try again in {retry // 60 + 1} minute(s)."), 429
         user = get_user(username)
-        if user and user["is_active"] and pyotp.TOTP(user["totp_secret"]).verify(totp, valid_window=1):
+        if user and user["is_active"] and verify_totp(user, totp):
             if len(new_password) < 8:
                 log_auth_attempt(ip, username, False)
                 return render_template("reset.html", error="Password must be at least 8 characters."), 400
             con = get_db()
-            con.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+            con.execute("UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?",
                         (generate_password_hash(new_password), user["id"]))
             con.commit()
             con.close()
+            session["sv"] = user["session_version"] + 1
             log_auth_attempt(ip, username, True)
             clear_auth_attempts(ip, username)
             return render_template("login.html", ok="Password changed. Log in with your new password and TOTP code.")
@@ -552,7 +638,8 @@ def reset():
     return render_template("reset.html")
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
+@csrf_protect
 def logout():
     session.clear()
     return redirect(url_for("login"))
@@ -560,9 +647,10 @@ def logout():
 
 @app.route("/theme", methods=["POST"])
 @login_required
+@csrf_protect
 def set_theme():
     theme = request.form.get("theme", "")
-    resp = redirect(request.referrer or url_for("dashboard"))
+    resp = redirect(url_for("dashboard"))
     if theme in THEMES:
         resp.set_cookie("theme", theme)
     return resp
@@ -615,6 +703,7 @@ def dashboard():
 
 @app.route("/ticket/new", methods=["GET", "POST"])
 @login_required
+@csrf_protect
 def new_ticket():
     if request.method == "POST":
         title = (request.form.get("title") or "").strip()
@@ -658,6 +747,7 @@ def ticket_detail(ref):
 
 @app.route("/ticket/<ref>/update", methods=["POST"])
 @login_required
+@csrf_protect
 def update_ticket(ref):
     con = get_db()
     t = con.execute("SELECT * FROM tickets WHERE ref = ?", (ref,)).fetchone()
@@ -707,6 +797,7 @@ def notifications():
 
 @app.route("/notifications/read", methods=["POST"])
 @login_required
+@csrf_protect
 def notifications_read():
     con = get_db()
     con.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ?", (session["user_id"],))
@@ -733,14 +824,44 @@ def vapid_public():
     return jsonify({"publicKey": pub})
 
 
+PUSH_HOSTS = {
+    "fcm.googleapis.com", "updates.push.services.mozilla.com",
+    "web.push.apple.com", "notify.windows.com", "wns2-am3p.notify.windows.com",
+}
+
+
+def valid_push_endpoint(endpoint):
+    import ipaddress
+    from urllib.parse import urlparse
+    try:
+        u = urlparse(endpoint)
+    except ValueError:
+        return False
+    if u.scheme != "https" or not u.hostname or u.hostname.lower() not in PUSH_HOSTS:
+        return False
+    try:
+        for info in socket.getaddrinfo(u.hostname, 443, proto=socket.IPPROTO_TCP):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                return False
+    except socket.gaierror:
+        return False
+    return True
+
+
 @app.route("/push/subscribe", methods=["POST"])
 @login_required
+@csrf_protect
 def push_subscribe():
-    data = request.get_json(force=True)
+    if not request.is_json:
+        return jsonify({"error": "JSON required"}), 415
+    data = request.get_json(silent=True) or {}
     endpoint = (data.get("endpoint") or "").strip()
     keys = data.get("keys") or {}
     if not endpoint or not keys.get("auth") or not keys.get("p256dh"):
         return jsonify({"error": "invalid subscription"}), 400
+    if not valid_push_endpoint(endpoint):
+        return jsonify({"error": "endpoint not allowed"}), 400
     con = get_db()
     con.execute("DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?",
                 (session["user_id"], endpoint))
@@ -769,7 +890,8 @@ def admin_required(fn):
     def wrapper(*args, **kwargs):
         if "user_id" not in session:
             return redirect(url_for("login"))
-        if current_user()["role"] != "admin":
+        u = current_user()
+        if u is None or not u["is_active"] or u["role"] != "admin":
             abort(403)
         return fn(*args, **kwargs)
     wrapper.__name__ = fn.__name__
@@ -778,10 +900,13 @@ def admin_required(fn):
 
 @app.route("/admin", methods=["GET", "POST"])
 @admin_required
+@csrf_protect
 def admin():
     if request.method == "POST":
-        for key in ("smtp_host", "smtp_port", "smtp_user", "smtp_pass", "smtp_from", "smtp_to"):
+        for key in ("smtp_host", "smtp_port", "smtp_user", "smtp_from", "smtp_to"):
             set_setting(key, (request.form.get(key) or "").strip())
+        if request.form.get("smtp_pass"):
+            set_setting("smtp_pass", request.form.get("smtp_pass").strip())
         set_setting("digest_enabled", "1" if request.form.get("digest_enabled") else "0")
         return redirect(url_for("admin", saved=1))
     con = get_db()
@@ -801,6 +926,7 @@ def admin():
 
 @app.route("/admin/smtp/test", methods=["POST"])
 @admin_required
+@csrf_protect
 def admin_smtp_test():
     ok, msg = test_smtp_connection()
     return render_template("admin.html", users=[], sub_count=0, settings={
@@ -812,7 +938,20 @@ def admin_smtp_test():
 
 
 init_db()
-threading.Thread(target=stale_sweeper, daemon=True).start()
+
+
+def start_sweeper_once():
+    import fcntl
+    lockfile = os.path.join(os.path.dirname(DB_PATH) or ".", ".sweeper.lock")
+    fh = open(lockfile, "w")
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return  # another worker owns the sweeper
+    threading.Thread(target=stale_sweeper, daemon=True).start()
+
+
+start_sweeper_once()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))

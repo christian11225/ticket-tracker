@@ -25,9 +25,10 @@
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey)
       });
+      const csrf = document.querySelector('meta[name="csrf-token"]').content;
       await fetch('/push/subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify(sub)
       });
       btn.textContent = '🔔 Browser alerts enabled';

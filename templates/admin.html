@@ -10,7 +10,7 @@
 {% endif %}
 
 <h2>E-mail notifications (SMTP)</h2>
-<form method="post" action="{{ url_for('admin') }}">
+<form method="post" action="{{ url_for('admin') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <label for="smtp_host">SMTP host</label>
   <input type="text" id="smtp_host" name="smtp_host" value="{{ settings.smtp_host }}" placeholder="smtp.example.com">
   <label for="smtp_port">Port</label>
@@ -18,7 +18,7 @@
   <label for="smtp_user">Username</label>
   <input type="text" id="smtp_user" name="smtp_user" value="{{ settings.smtp_user }}">
   <label for="smtp_pass">Password</label>
-  <input type="password" id="smtp_pass" name="smtp_pass" value="{{ settings.smtp_pass }}" placeholder="leave as is">
+  <input type="password" id="smtp_pass" name="smtp_pass" value="" placeholder="leave empty to keep current password">
   <label for="smtp_from">From address</label>
   <input type="text" id="smtp_from" name="smtp_from" value="{{ settings.smtp_from }}" placeholder="tickets@leiden.help">
   <label for="smtp_to">Send alerts to (comma separated)</label>
@@ -26,7 +26,7 @@
   <label class="check"><input type="checkbox" name="digest_enabled" {% if settings.digest_enabled %}checked{% endif %}> Daily e-mail overview of all open tickets</label>
   <button class="btn primary" type="submit">Save settings</button>
 </form>
-<form method="post" action="{{ url_for('admin_smtp_test') }}" class="inline-form">
+<form method="post" action="{{ url_for('admin_smtp_test') }}" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <button class="btn" type="submit">Test SMTP connection (sends a test mail)</button>
 </form>
 

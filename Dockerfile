@@ -12,5 +12,8 @@ ENV DB_PATH=/data/tickets.db
 ENV PORT=8080
 VOLUME /data
 
+RUN useradd -m -u 10001 appuser && chown -R appuser /data
+USER appuser
+
 EXPOSE 8080
 CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:8080", "app:app"]
