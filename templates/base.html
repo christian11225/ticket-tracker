@@ -7,9 +7,10 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='themes/' + theme + '.css') }}?v=1">
   <script src="{{ url_for('static', filename='copy.js') }}?v=1" defer></script>
+  <script src="{{ url_for('static', filename='snow.js') }}?v=1" defer></script>
   {% if session.get('user_id') %}<script src="{{ url_for('static', filename='push.js') }}?v=2" defer></script>{% endif %}
 </head>
-<body>
+<body class="theme-{{ theme }}">
   <header class="topbar">
     <a class="brand" href="{{ url_for('dashboard') }}">🎫 Ticket Tracker</a>
     <nav class="topnav">
@@ -32,8 +33,6 @@
     {% block content %}{% endblock %}
   </main>
   <div class="garland-b" aria-hidden="true"></div>
-  <div class="snow-layer" aria-hidden="true"></div>
-  <div class="snow-layer2" aria-hidden="true"></div>
   <footer class="foot">tickets.leiden.help &middot; keep track of everything</footer>
 </body>
 </html>
